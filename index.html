@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sukanya: The Saviour 🐾</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+        
+        * { box-sizing: border-box; touch-action: none; -webkit-tap-highlight-color: transparent; }
+        body {
+            font-family: 'Press Start 2P', monospace;
+            background-color: #0d0b11;
+            margin: 0; display: flex; justify-content: center; align-items: center;
+            height: 100dvh; width: 100vw; color: white; user-select: none; overflow: hidden;
+        }
+        #gameWrapper {
+            position: relative; width: 100%; height: 100%; max-width: 450px;
+            background: #1a1622; overflow: hidden; display: flex; flex-direction: column;
+        }
+        @media (min-width: 450px) {
+            #gameWrapper { height: 90dvh; max-height: 850px; border: 4px solid #3d334d; border-radius: 8px; box-shadow: 0 10px 40px rgba(0,0,0,0.8); }
+        }
+        
+        #statusBar {
+            height: 40px; background: #120e18; border-bottom: 2px solid #3d334d;
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 0 12px; font-size: 8px; color: #9fd3a2; flex-shrink: 0;
+        }
+
+        #canvasContainer { 
+            position: relative; flex-grow: 1; width: 100%; background: #000; 
+            display: flex; justify-content: center; align-items: center; overflow: hidden;
+        }
+        canvas { display: block; width: 100%; max-width: 100%; max-height: 100%; aspect-ratio: 1/1; image-rendering: pixelated; object-fit: contain; }
+
+        /* Floating Dialogue Box (Moved to Top) */
+        #dialogueOverlay {
+            position: absolute; top: 10px; left: 10px; right: 10px;
+            background: rgba(244, 236, 225, 0.95); border: 3px solid #3d334d;
+            border-radius: 6px; padding: 12px; color: #3a302a;
+            display: flex; flex-direction: column; gap: 8px;
+            z-index: 50; opacity: 0; pointer-events: none;
+            transform: translateY(-20px); transition: all 0.3s ease;
+        }
+        #dialogueOverlay.active { opacity: 1; pointer-events: auto; transform: translateY(0); }
+        .speaker-name { font-size: 9px; color: #ff758f; text-transform: uppercase; font-weight: bold; }
+        .dialogue-text { font-size: 10px; line-height: 1.5; font-family: sans-serif; font-weight: bold; }
+        .next-btn {
+            align-self: flex-end; background: #5a483e; color: #fff;
+            border: none; border-bottom: 3px solid #2c211a; padding: 8px 12px;
+            font-family: inherit; font-size: 8px; cursor: pointer; border-radius: 4px;
+        }
+        .next-btn:active { transform: translateY(2px); border-bottom-width: 1px; }
+
+        /* Cinematic Curtains & Menus */
+        .curtain {
+            position: absolute; left: 0; width: 100%; height: 50%;
+            background: #192a1c; z-index: 100;
+            transition: transform 1.2s cubic-bezier(0.8, 0, 0.2, 1);
+        }
+        #curtainTop { top: 0; border-bottom: 4px solid #27402e; }
+        #curtainBottom { bottom: 0; border-top: 4px solid #27402e; }
+        
+        #menuUI {
+            position: absolute; inset: 0; z-index: 110;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            transition: opacity 0.5s ease;
+        }
+        .start-btn {
+            background: #ff758f; color: white; border: none; border-bottom: 4px solid #c93d5a;
+            padding: 16px 24px; font-family: inherit; font-size: 10px; cursor: pointer; border-radius: 6px;
+            margin-top: 30px;
+        }
+        .start-btn:active { transform: translateY(3px); border-bottom-width: 1px; }
+
+        /* Battle Overlay */
+        #battleOverlay {
+            position: absolute; inset: 0; z-index: 80; background: rgba(13, 11, 17, 0.95);
+            display: none; flex-direction: column; padding: 15px;
+        }
+        .hp-box { background: rgba(0,0,0,0.6); padding: 8px; border-radius: 4px; border: 2px solid #3d334d; width: 45%; }
+        .hp-bar-bg { width: 100%; height: 8px; background: #222; border-radius: 4px; margin-top: 4px; overflow: hidden; }
+        .hp-bar-fill { height: 100%; transition: width 0.3s ease; }
+        .battle-btn {
+            flex: 1; padding: 12px; font-family: inherit; font-size: 9px; cursor: pointer;
+            border: none; border-radius: 4px; color: white; transition: all 0.2s;
+        }
+
+        /* Floating On-Screen Mobile Controls */
+        #mobileControls {
+            position: absolute; bottom: 20px; left: 0; right: 0;
+            padding: 0 15px; display: flex; justify-content: space-between;
+            align-items: flex-end; z-index: 90; pointer-events: none;
+        }
+        .ctrl-group { display: flex; gap: 8px; pointer-events: auto; }
+        .dpad-btn {
+            background: rgba(61, 51, 77, 0.65); border: none; border-bottom: 4px solid rgba(26, 22, 34, 0.65);
+            color: rgba(255, 255, 255, 0.85); font-size: 16px; width: 50px; height: 50px;
+            border-radius: 8px; cursor: pointer; touch-action: manipulation;
+            display: flex; justify-content: center; align-items: center;
+            user-select: none; -webkit-user-select: none; backdrop-filter: blur(4px);
+        }
+        .dpad-btn:active { transform: translateY(2px); border-bottom-width: 2px; background: rgba(255, 117, 143, 0.8); }
+
+        /* Ending Screen */
+        #endScreen {
+            display: none; position: absolute; inset: 0; background: #0d0b11; z-index: 200;
+            flex-direction: column; align-items: center; justify-content: center;
+        }
+        #endSprite { font-size: 60px; transition: transform 2.5s ease-in-out; }
+        #endText {
+            opacity: 0; transition: opacity 2s ease; margin-top: 40px; color: #ff85a1; 
+            font-size: 11px; text-align: center; line-height: 2; font-family: sans-serif; font-weight: bold; letter-spacing: 1px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="gameWrapper">
+        <div id="curtainTop" class="curtain"></div>
+        <div id="curtainBottom" class="curtain"></div>
+        
+        <div id="menuUI">
+            <h1 style="color: #ffccd5; font-size: 18px; text-align: center; line-height: 1.5; text-shadow: 0 4px 10px rgba(255,117,143,0.5);">SUKANYA:<br>THE SAVIOUR</h1>
+            <p style="font-size: 8px; color: #a99bb0; margin-top: 10px; font-family: sans-serif; letter-spacing: 1px;">A gift from your 21-year-old</p>
+            <button class="start-btn" onclick="startGame()">START ADVENTURE</button>
+        </div>
+
+        <div id="statusBar">
+            <span id="zoneText">Sukanya's Room</span>
+            <span id="levelText" style="color: #ff85a1;">STAGE: 1/10</span>
+        </div>
+
+        <div id="canvasContainer">
+            <canvas id="gameCanvas" width="400" height="400"></canvas>
+            
+            <div id="dialogueOverlay">
+                <div class="speaker-name" id="speakerName">System</div>
+                <div class="dialogue-text" id="dialogueText">Loading...</div>
+                <button class="next-btn" onclick="advanceDialogue()">CONTINUE ❯</button>
+            </div>
+
+            <div id="battleOverlay">
+                <div style="display: flex; justify-content: space-between;">
+                    <div class="hp-box">
+                        <div style="color: #ff85a1; font-size: 8px;">SUKANYA</div>
+                        <div class="hp-bar-bg"><div id="playerHpBar" class="hp-bar-fill" style="background: #4ade80; width: 100%;"></div></div>
+                    </div>
+                    <div class="hp-box" style="text-align: right;">
+                        <div id="enemyName" style="color: #f87171; font-size: 8px;">ENEMY</div>
+                        <div class="hp-bar-bg"><div id="enemyHpBar" class="hp-bar-fill" style="background: #f87171; width: 100%;"></div></div>
+                    </div>
+                </div>
+
+                <div style="flex-grow: 1; position: relative; display: flex; align-items: center; justify-content: space-between; padding: 0 20px;">
+                    <div id="pSprite" style="font-size: 50px; z-index: 10; transition: transform 0.2s;">🐱</div>
+                    <canvas id="vfxCanvas" width="300" height="150" style="position: absolute; left: 50%; transform: translateX(-50%); pointer-events: none; z-index: 15;"></canvas>
+                    <div id="eSprite" style="font-size: 50px; z-index: 10; transition: transform 0.2s;">👺</div>
+                </div>
+
+                <div style="display: flex; gap: 10px; margin-top: auto;">
+                    <button class="battle-btn" style="background: #b91c1c; border-bottom: 4px solid #7f1d1d;" onclick="executeAttack(false)">⚔️ ATTACK</button>
+                    <button id="powerBtn" class="battle-btn" style="background: #4b5563; border-bottom: 4px solid #1f2937; opacity: 0.5;" onclick="executeAttack(true)" disabled>⚡ CHARGING...</button>
+                </div>
+            </div>
+
+            <div id="mobileControls">
+                <div class="ctrl-group">
+                    <button id="btnLeft" class="dpad-btn">◀</button>
+                    <button id="btnRight" class="dpad-btn">▶</button>
+                </div>
+                <div class="ctrl-group">
+                    <button id="btnUp" class="dpad-btn">▲</button>
+                    <button id="btnDown" class="dpad-btn">▼</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="endScreen">
+            <div id="endSprite">🐱</div>
+            <div id="endText"></div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const vfxCanvas = document.getElementById('vfxCanvas');
+        const vfxCtx = vfxCanvas.getContext('2d');
+
+        const TILE = 25; const COLS = 16; const ROWS = 16;
+
+        let state = 'menu'; 
+        let currentLevel = 1;
+        let mapGrid = []; let triggers = {};
+        
+        let player = { x: 4 * TILE, y: 8 * TILE, speed: 1.8, size: 20, isUltra: false };
+        let combat = { pHP: 100, pMax: 100, eHP: 100, eMax: 100, name: '', icon: '', type: '', r: 0, c: 0, powerCooldown: false };
+
+        let dialogQueue = []; let pointerTarget = null; let keys = {}; 
+
+        window.addEventListener('keydown', e => keys[e.key] = true);
+        window.addEventListener('keyup', e => keys[e.key] = false);
+
+        function getPointerPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            let cX = e.touches ? e.touches[0].clientX : e.clientX;
+            let cY = e.touches ? e.touches[0].clientY : e.clientY;
+            return { x: (cX - rect.left) * (canvas.width / rect.width), y: (cY - rect.top) * (canvas.height / rect.height) };
+        }
+
+        canvas.addEventListener('pointerdown', (e) => { if(state === 'explore') pointerTarget = getPointerPos(e); });
+        canvas.addEventListener('pointermove', (e) => { if(pointerTarget && state === 'explore') pointerTarget = getPointerPos(e); });
+        canvas.addEventListener('pointerup', () => pointerTarget = null);
+        canvas.addEventListener('pointerleave', () => pointerTarget = null);
+
+        const bindPad = (id, key) => {
+            const btn = document.getElementById(id);
+            if(!btn) return;
+            const press = (e) => { e.preventDefault(); keys[key] = true; };
+            const release = (e) => { e.preventDefault(); keys[key] = false; };
+            btn.addEventListener('mousedown', press);
+            btn.addEventListener('touchstart', press, {passive: false});
+            btn.addEventListener('mouseup', release);
+            btn.addEventListener('touchend', release);
+            btn.addEventListener('mouseleave', release);
+        };
+        bindPad('btnUp', 'ArrowUp'); bindPad('btnDown', 'ArrowDown');
+        bindPad('btnLeft', 'ArrowLeft'); bindPad('btnRight', 'ArrowRight');
+
+        function setEntity(r, c, id, type, name, lines, icon = '') {
+            mapGrid[r][c] = id;
+            triggers[`${r}_${c}`] = { r, c, type, name, lines, icon };
+        }
+
+        function loadMap(level) {
+            mapGrid = Array(ROWS).fill().map(() => Array(COLS).fill(0));
+            triggers = {};
+
+            for(let i=0; i<COLS; i++) {
+                mapGrid[0][i] = 1; mapGrid[ROWS-1][i] = 1;
+                mapGrid[i][0] = 1; mapGrid[i][COLS-1] = 1;
+            }
+
+            if (level === 1) { 
+                document.getElementById('zoneText').innerText = "1. Sukanya's Room";
+                for(let i=1; i<7; i++) mapGrid[i][6] = 1; mapGrid[4][6] = 0; 
+                mapGrid[2][2] = 3; mapGrid[3][2] = 3; mapGrid[1][4] = 4; 
+                mapGrid[6][3] = 5; mapGrid[7][3] = 5; mapGrid[6][4] = 5; mapGrid[7][4] = 5; 
+                setEntity(ROWS-1, 8, 2, 'portal');
+                player.x = 3 * TILE; player.y = 4 * TILE;
+            }
+            else if (level === 2) { 
+                document.getElementById('zoneText').innerText = "2. Village Outskirts";
+                for(let r=2; r<ROWS-2; r++) { mapGrid[r][11] = 6; mapGrid[r][4] = 6; }
+                mapGrid[4][4] = 0; mapGrid[10][11] = 0; 
+                setEntity(7, 7, 99, 'npc', 'Elder Cat', [
+                    "Elder Cat: Sukanya! Gamochi attacked while you slept!",
+                    "Elder Cat: He captured your family! You must save them!",
+                    "Sukanya: Point me towards his castle."
+                ], '🧓');
+                setEntity(2, 8, 11, 'enemy', 'Shadow Scout', ["Scout: You shall not pass!"], '🦇');
+                setEntity(0, 8, 2, 'portal'); setEntity(0, 9, 2, 'portal');
+                player.x = 8 * TILE; player.y = 13 * TILE;
+            }
+            else if (level === 3) { 
+                document.getElementById('zoneText').innerText = "3. Forest River";
+                for(let c=1; c<COLS-1; c++) { mapGrid[7][c] = 12; mapGrid[8][c] = 12; } 
+                mapGrid[7][8] = 13; mapGrid[8][8] = 13; 
+                setEntity(6, 8, 11, 'enemy', 'River Troll', ["*Growls* Water belongs to Gamochi!"], '🐸');
+                setEntity(0, 8, 2, 'portal');
+                player.x = 8 * TILE; player.y = 13 * TILE;
+            }
+            else if (level === 4) { 
+                document.getElementById('zoneText').innerText = "4. Deep Woods";
+                for(let r=1; r<ROWS-1; r++) {
+                    for(let c=1; c<COLS-1; c++) { if(Math.random() < 0.3) mapGrid[r][c] = 6; }
+                }
+                for(let r=1; r<14; r++) { mapGrid[r][8] = 0; mapGrid[r][7] = 0; } 
+                setEntity(5, 8, 11, 'enemy', 'Forest Phantom', ["Target acquired."], '🕷️');
+                setEntity(0, 8, 2, 'portal');
+                player.x = 8 * TILE; player.y = 13 * TILE;
+            }
+            else if (level === 5) { 
+                document.getElementById('zoneText').innerText = "5. The Murky Swamp";
+                for(let r=4; r<10; r++) { for(let c=2; c<14; c++) mapGrid[r][c] = 14; } 
+                mapGrid[4][8] = 13; mapGrid[5][8] = 13; mapGrid[6][8] = 13; mapGrid[7][8] = 13; mapGrid[8][8] = 13; mapGrid[9][8] = 13; 
+                setEntity(7, 8, 11, 'enemy', 'Swamp Beast', ["Sssssss... sink into the mud!"], '🐊');
+                setEntity(0, 8, 2, 'portal');
+                player.x = 8 * TILE; player.y = 13 * TILE;
+            }
+            else if (level === 6) { 
+                document.getElementById('zoneText').innerText = "6. Rocky Canyons";
+                for(let r=1; r<ROWS-1; r++) { mapGrid[r][3] = 16; mapGrid[r][12] = 16; mapGrid[r][4] = 16; mapGrid[r][11] = 16; } 
+                setEntity(6, 8, 11, 'enemy', 'Stone Golem', ["*CRUNCH* I will crush you!"], '🪨');
+                setEntity(0, 8, 2, 'portal');
+                player.x = 8 * TILE; player.y = 13 * TILE;
+            }
+            else if (level === 7) { 
+                document.getElementById('zoneText').innerText = "7. Volcanic Path";
+                for(let r=1; r<ROWS-1; r++) { mapGrid[r][4] = 7; mapGrid[r][11] = 7; } 
+                setEntity(5, 8, 11, 'enemy', 'Fire Demon', ["Burn to ashes!"], '👹');
+                setEntity(0, 8, 2, 'portal');
+                player.x = 8 * TILE; player.y = 13 * TILE;
+            }
+            else if (level === 8) { 
+                document.getElementById('zoneText').innerText = "8. Castle Gates";
+                for(let c=1; c<COLS-1; c++) { mapGrid[4][c] = 1; mapGrid[6][c] = 7; mapGrid[7][c] = 7; } 
+                mapGrid[4][8] = 0; mapGrid[6][8] = 13; mapGrid[7][8] = 13; 
+                setEntity(3, 8, 11, 'enemy', 'Gatekeeper Elite', ["Halt! None enter the Citadel!"], '🐺');
+                setEntity(0, 8, 2, 'portal');
+                player.x = 8 * TILE; player.y = 13 * TILE;
+            }
+            else if (level === 9) { 
+                document.getElementById('zoneText').innerText = "9. Grand Hallway";
+                for(let r=1; r<ROWS-1; r++) { mapGrid[r][7] = 5; mapGrid[r][8] = 5; } 
+                for(let r=2; r<14; r+=3) { mapGrid[r][5] = 15; mapGrid[r][10] = 15; } 
+                setEntity(4, 8, 11, 'enemy', 'Royal Executioner', ["Gamochi will reward me for your head!"], '⚔️');
+                setEntity(0, 8, 2, 'portal');
+                player.x = 8 * TILE; player.y = 13 * TILE;
+            }
+            else if (level === 10) { 
+                document.getElementById('zoneText').innerText = "10. The Throne Room";
+                for(let r=1; r<ROWS-1; r++) { mapGrid[r][7] = 5; mapGrid[r][8] = 5; } 
+                mapGrid[2][7] = 9; mapGrid[2][8] = 9; 
+                mapGrid[2][3] = 10; mapGrid[2][12] = 10; 
+                setEntity(4, 8, 99, 'boss', 'King Gamochi', [
+                    "Gamochi: Mwahahaha! You actually survived my elites?",
+                    "Gamochi: Look at your family! I am draining their energy to power my missiles!",
+                    "Sukanya: Let them go, Gamochi. Or I'll completely dismantle your source code."
+                ], '🦁');
+                player.x = 8 * TILE; player.y = 13 * TILE;
+            }
+        }
+
+        function drawMap() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            let t = Date.now();
+            const floors = ['#000', '#4c3c4c', '#3b5e2b', '#273d24', '#1c2e1f', '#2a202c', '#543022', '#1c1212', '#2d2d3d', '#1a1a24', '#0f0a14'];
+
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    let id = mapGrid[r][c];
+                    let x = c * TILE; let y = r * TILE;
+
+                    ctx.fillStyle = floors[currentLevel]; ctx.fillRect(x, y, TILE, TILE);
+
+                    if (id === 1) { ctx.fillStyle = (currentLevel >= 8) ? '#21212c' : (currentLevel >= 6 ? '#3a1e1e' : '#31283b'); ctx.fillRect(x, y, TILE, TILE); ctx.fillStyle = '#111'; ctx.fillRect(x, y + TILE - 4, TILE, 4); }
+                    else if (id === 2) { ctx.fillStyle = `rgba(255, 179, 198, ${0.5 + Math.sin(t*0.005)*0.3})`; ctx.fillRect(x, y, TILE, TILE); }
+                    else if (id === 3) { ctx.fillStyle = '#b91c1c'; ctx.fillRect(x, y+2, TILE, TILE-4); ctx.fillStyle = '#fff'; ctx.fillRect(x, y+2, 8, TILE-4); }
+                    else if (id === 4) { ctx.fillStyle = '#78350f'; ctx.fillRect(x+2, y+2, TILE-4, TILE-4); ctx.fillStyle = '#60a5fa'; ctx.fillRect(x+4, y+4, 8, 8); }
+                    else if (id === 5) { ctx.fillStyle = currentLevel >= 8 ? '#991b1b' : '#c2410c'; ctx.fillRect(x+2, y+2, TILE-4, TILE-4); }
+                    else if (id === 6) { ctx.fillStyle = '#064e3b'; ctx.beginPath(); ctx.arc(x+TILE/2, y+TILE/2, TILE/2+2, 0, Math.PI*2); ctx.fill(); ctx.fillStyle = '#047857'; ctx.beginPath(); ctx.arc(x+TILE/2-3, y+TILE/2-3, TILE/3, 0, Math.PI*2); ctx.fill(); }
+                    else if (id === 7) { let heat = Math.sin(t * 0.003 + r + c) * 30; ctx.fillStyle = `rgb(${220 + heat}, 60, 20)`; ctx.fillRect(x, y, TILE, TILE); }
+                    else if (id === 8) { ctx.fillStyle = '#f472b6'; ctx.beginPath(); ctx.arc(x+6, y+6, 3, 0, Math.PI*2); ctx.fill(); ctx.fillStyle = '#60a5fa'; ctx.beginPath(); ctx.arc(x+18, y+18, 3, 0, Math.PI*2); ctx.fill(); }
+                    else if (id === 9) { ctx.fillStyle = '#f59e0b'; ctx.fillRect(x, y, TILE, TILE); ctx.fillStyle = '#dc2626'; ctx.fillRect(x+4, y+4, TILE-8, TILE-4); }
+                    else if (id === 10){ ctx.fillStyle = '#4b5563'; ctx.fillRect(x, y, TILE, TILE); ctx.fillStyle = '#000'; ctx.fillRect(x+2, y+2, TILE-4, TILE-4); ctx.font = "12px Arial"; ctx.fillText("🐱", x+4, y+18); ctx.strokeStyle = '#9ca3af'; ctx.strokeRect(x+2, y+2, TILE-4, TILE-4); }
+                    else if (id === 11){ let eI = triggers[`${r}_${c}`] ? triggers[`${r}_${c}`].icon : '👺'; ctx.font="20px Arial"; ctx.fillText(eI, x+2, y+20 + Math.sin(t*0.01)*2); }
+                    else if (id === 12){ let wave = Math.sin(t * 0.004 + c) * 20; ctx.fillStyle = `rgb(59, 130, ${220 + wave})`; ctx.fillRect(x, y, TILE, TILE); }
+                    else if (id === 13){ ctx.fillStyle = '#78350f'; ctx.fillRect(x, y+2, TILE, TILE-4); ctx.fillStyle = '#92400e'; ctx.fillRect(x, y+4, TILE, 4); ctx.fillRect(x, y+16, TILE, 4); }
+                    else if (id === 14){ let gunk = Math.sin(t * 0.002 + r) * 15; ctx.fillStyle = `rgb(${60+gunk}, 50, ${70+gunk})`; ctx.fillRect(x, y, TILE, TILE); }
+                    else if (id === 15){ ctx.fillStyle = '#4b5563'; ctx.beginPath(); ctx.arc(x+TILE/2, y+TILE/2, TILE/2-2, 0, Math.PI*2); ctx.fill(); ctx.fillStyle = '#1f2937'; ctx.beginPath(); ctx.arc(x+TILE/2, y+TILE/2, TILE/3-2, 0, Math.PI*2); ctx.fill(); }
+                    else if (id === 16){ ctx.fillStyle = '#9a3412'; ctx.fillRect(x, y, TILE, TILE); ctx.fillStyle = '#7c2d12'; ctx.fillRect(x+4, y+4, 10, 10); }
+                    else if (id === 99){ let nI = triggers[`${r}_${c}`] ? triggers[`${r}_${c}`].icon : '🧓'; ctx.font="20px Arial"; ctx.fillText(nI, x+2, y+20 + Math.sin(t*0.005)*2); }
+                }
+            }
+            ctx.font = "20px Arial";
+            ctx.fillText(player.isUltra ? "🔥" : "🐱", player.x - 2, player.y + 16 + Math.sin(t*0.01)*2);
+        }
+
+        function processMovement() {
+            if (state !== 'explore' && state !== 'ultra') return;
+            let mx = 0; let my = 0;
+            if (keys['ArrowUp'] || keys['w']) my = -player.speed;
+            if (keys['ArrowDown'] || keys['s']) my = player.speed;
+            if (keys['ArrowLeft'] || keys['a']) mx = -player.speed;
+            if (keys['ArrowRight'] || keys['d']) mx = player.speed;
+
+            if (pointerTarget) {
+                let dx = pointerTarget.x - (player.x + player.size/2); let dy = pointerTarget.y - (player.y + player.size/2);
+                let dist = Math.hypot(dx, dy);
+                if (dist > 5) { mx = (dx / dist) * player.speed; my = (dy / dist) * player.speed; }
+            }
+
+            if (mx !== 0 || my !== 0) {
+                let nextX = player.x + mx; let nextY = player.y + my;
+                if (!collides(nextX, player.y)) player.x = nextX;
+                if (!collides(player.x, nextY)) player.y = nextY;
+                checkTriggers();
+            }
+        }
+
+        function collides(px, py) {
+            let pad = 3; 
+            let pts = [{x: px+pad, y: py+pad}, {x: px+player.size-pad, y: py+pad}, {x: px+pad, y: py+player.size-pad}, {x: px+player.size-pad, y: py+player.size-pad}];
+            for(let p of pts) {
+                let c = Math.floor(p.x / TILE); let r = Math.floor(p.y / TILE);
+                if(c < 0 || c >= COLS || r < 0 || r >= ROWS) return true;
+                let id = mapGrid[r][c];
+                if ([1, 3, 4, 6, 7, 9, 10, 11, 12, 14, 15, 16, 99].includes(id)) return true;
+            }
+            return false;
+        }
+
+        function checkTriggers() {
+            let px = player.x + player.size/2; let py = player.y + player.size/2;
+            let enemiesAlive = Object.values(triggers).some(t => t.type === 'enemy' || t.type === 'boss');
+
+            for(let key in triggers) {
+                let tr = triggers[key];
+                let tx = tr.c * TILE + TILE/2; let ty = tr.r * TILE + TILE/2;
+                
+                if (Math.hypot(px - tx, py - ty) < TILE * 1.3) {
+                    pointerTarget = null; 
+                    
+                    if (tr.type === 'portal') {
+                        if (enemiesAlive) {
+                            player.y += (player.y < ty ? -8 : 8); player.x += (player.x < tx ? -8 : 8);
+                            startDialogue('Sukanya', ["I must defeat that entity before proceeding..."]); return;
+                        }
+                        delete triggers[key]; currentLevel++;
+                        document.getElementById('levelText').innerText = `STAGE: ${currentLevel}/10`;
+                        loadMap(currentLevel); return;
+                    } 
+                    else if (tr.type === 'npc') {
+                        delete triggers[key]; mapGrid[tr.r][tr.c] = 0;
+                        startDialogue(tr.name, tr.lines); return;
+                    } 
+                    else if (tr.type === 'enemy' || tr.type === 'boss') {
+                        delete triggers[key];
+                        startDialogue('System', tr.lines, () => launchCombat(tr)); return;
+                    }
+                }
+            }
+        }
+
+        function startDialogue(speaker, lines, onComplete) {
+            state = 'dialogue'; pointerTarget = null; dialogQueue = lines; keys = {};
+            document.getElementById('speakerName').innerText = speaker;
+            document.getElementById('dialogueText').innerText = dialogQueue[0];
+            document.getElementById('dialogueOverlay').classList.add('active');
+            window.onDialogueEnd = onComplete || function(){ state = 'explore'; };
+        }
+
+        function advanceDialogue() {
+            dialogQueue.shift();
+            if (dialogQueue.length > 0) {
+                let line = dialogQueue[0];
+                if (line.includes(": ")) { let p = line.split(": "); document.getElementById('speakerName').innerText = p[0]; document.getElementById('dialogueText').innerText = p[1]; } 
+                else { document.getElementById('dialogueText').innerText = line; }
+            } else {
+                document.getElementById('dialogueOverlay').classList.remove('active');
+                if(window.onDialogueEnd) window.onDialogueEnd();
+            }
+        }
+
+        function launchCombat(enemyData) {
+            state = 'battle'; pointerTarget = null; keys = {};
+            document.getElementById('mobileControls').style.display = 'none';
+            
+            let isBoss = enemyData.type === 'boss';
+            combat.r = enemyData.r; combat.c = enemyData.c; combat.type = enemyData.type;
+            combat.name = enemyData.name; combat.icon = enemyData.icon;
+            
+            combat.eMax = isBoss ? 800 : 80 + (currentLevel * 60);
+            combat.eHP = combat.eMax;
+            combat.pMax = 100; combat.pHP = 100; 
+            combat.powerCooldown = false; 
+
+            document.getElementById('enemyName').innerText = combat.name;
+            document.getElementById('eSprite').innerText = combat.icon;
+            updateBattleUI();
+
+            let overlay = document.getElementById('battleOverlay');
+            if (currentLevel >= 8) overlay.style.background = 'linear-gradient(to bottom, #1a0f2e, #0d0b11)';
+            else if (currentLevel >= 6) overlay.style.background = 'linear-gradient(to bottom, #3a0d0d, #0d0b11)';
+            else overlay.style.background = 'linear-gradient(to bottom, #062b1a, #0d0b11)';
+            overlay.style.display = 'flex';
+        }
+
+        function updateBattleUI() {
+            document.getElementById('playerHpBar').style.width = `${combat.pHP}%`;
+            document.getElementById('enemyHpBar').style.width = `${(combat.eHP / combat.eMax) * 100}%`;
+            
+            let pBtn = document.getElementById('powerBtn');
+            if ((currentLevel >= 3 || player.isUltra) && !combat.powerCooldown) {
+                pBtn.disabled = false; pBtn.style.opacity = '1';
+                pBtn.innerText = "⚡ POWERUP";
+                pBtn.style.background = '#d97706'; pBtn.style.borderBottomColor = '#92400e';
+            } else {
+                pBtn.disabled = true; pBtn.style.opacity = '0.5';
+                pBtn.innerText = combat.powerCooldown ? "⏳ CHARGING..." : "⚡ POWERUP";
+                pBtn.style.background = '#4b5563'; pBtn.style.borderBottomColor = '#1f2937';
+            }
+        }
+
+        function drawVFX(type) {
+            vfxCtx.clearRect(0, 0, vfxCanvas.width, vfxCanvas.height);
+            if(type === 'slash') {
+                vfxCtx.strokeStyle = '#fff'; vfxCtx.lineWidth = 5; vfxCtx.beginPath(); vfxCtx.moveTo(200, 20); vfxCtx.lineTo(260, 120); vfxCtx.stroke();
+                setTimeout(() => vfxCtx.clearRect(0,0,300,150), 100);
+            } else if (type === 'magic') {
+                vfxCtx.fillStyle = '#f43f5e'; vfxCtx.beginPath(); vfxCtx.arc(100, 70, 25, 0, Math.PI*2); vfxCtx.fill();
+                setTimeout(() => vfxCtx.clearRect(0,0,300,150), 100);
+            }
+        }
+
+        function executeAttack(isPower) {
+            if(state !== 'battle') return;
+
+            if (isPower && !player.isUltra) {
+                combat.powerCooldown = true; updateBattleUI();
+                setTimeout(() => { combat.powerCooldown = false; if (state === 'battle') updateBattleUI(); }, 7000);
+            }
+
+            let dmg = isPower ? (50 + currentLevel * 20) : (20 + currentLevel * 10);
+            if(player.isUltra) dmg = 999; 
+
+            let pSp = document.getElementById('pSprite');
+            pSp.style.transform = 'translateX(40px)';
+            setTimeout(() => { pSp.style.transform = 'translateX(0)'; drawVFX('slash'); }, 150);
+
+            combat.eHP = Math.max(0, combat.eHP - dmg);
+            updateBattleUI();
+
+            if (combat.eHP <= 0) { setTimeout(winCombat, 500); return; }
+
+            setTimeout(() => {
+                let eSp = document.getElementById('eSprite');
+                eSp.style.transform = 'translateX(-40px)';
+                setTimeout(() => { eSp.style.transform = 'translateX(0)'; drawVFX('magic'); }, 150);
+
+                let eDmg = combat.type === 'boss' ? 85 : 12 + (currentLevel * 8);
+                if(player.isUltra) eDmg = 0; 
+
+                combat.pHP = Math.max(0, combat.pHP - eDmg);
+                updateBattleUI();
+
+                if (combat.pHP <= 0) {
+                    if (combat.type === 'boss') triggerScriptedDefeat();
+                    else {
+                        document.getElementById('battleOverlay').style.display = 'none';
+                        startDialogue('System', ["Critical Damage! System recovering for a rematch..."], () => {
+                            setEntity(combat.r, combat.c, 11, 'enemy', combat.name, ["You are back for more?"], combat.icon);
+                            player.x = combat.c * TILE; player.y = (combat.r + 3) * TILE;
+                            if(player.y > (ROWS - 2) * TILE) player.y = (ROWS - 2) * TILE;
+                            state = 'explore';
+                            document.getElementById('mobileControls').style.display = 'flex';
+                        });
+                    }
+                }
+            }, 800);
+        }
+
+        function winCombat() {
+            document.getElementById('battleOverlay').style.display = 'none';
+            mapGrid[combat.r][combat.c] = 0; 
+            
+            if (combat.type === 'boss') {
+                startDialogue('Narrator', [
+                    "SYSTEM: Gamochi's spell matrix shatters. The cages open.",
+                    "Mom Cat: Sukanya! Oh, my brave kitten! You did it!",
+                    "Dad Cat: Brilliant tactical maneuvers, kiddo!",
+                    "Sukanya: No one puts this family in a cage. Let's go home. 🌸🐾"
+                ], triggerEnding); 
+            } else {
+                startDialogue('System', ["Enemy destroyed. Path cleared. Your strength increases."], () => { 
+                    state = 'explore'; 
+                    document.getElementById('mobileControls').style.display = 'flex';
+                });
+            }
+        }
+
+        function triggerScriptedDefeat() {
+            document.getElementById('battleOverlay').style.display = 'none';
+            startDialogue('System', [
+                "Gamochi: Erased from existence! Burn under my magic barrage!",
+                "SYSTEM: Fatal damage. Sukanya collapses... HP is Zero.",
+                "Mom Cat: Sukanya! Don't let the darkness win! Stand up!",
+                "Dad Cat: Break his code, kiddo! You have our strength inside you!",
+                "Sukanya: Their voices... my logic cores are igniting... What is this blinding light?"
+            ], triggerUltraMode);
+        }
+
+        function triggerUltraMode() {
+            player.isUltra = true;
+            startDialogue('System', [
+                "SYSTEM: Celestial source energy detected! Ultra Instinct active 🔥.",
+                "Sukanya: Checkmate, Gamochi. I can see your entire source code now."
+            ], () => {
+                launchCombat({ type: 'boss', name: 'KING GAMOCHI', icon: '🦁', r: combat.r, c: combat.c });
+                combat.name = "ULTRA INSTINCT 🔥"; updateBattleUI();
+            });
+        }
+
+        function triggerEnding() {
+            state = 'end'; keys = {}; pointerTarget = null;
+            document.getElementById('canvasContainer').style.display = 'none';
+            document.getElementById('statusBar').style.display = 'none';
+            document.getElementById('mobileControls').style.display = 'none';
+            
+            let endScr = document.getElementById('endScreen');
+            let endSprite = document.getElementById('endSprite');
+            let endText = document.getElementById('endText');
+            
+            endScr.style.display = 'flex';
+
+            setTimeout(() => { endSprite.style.transform = 'scale(1.8)'; }, 500);
+
+            setTimeout(() => {
+                endText.innerHTML = "He really likes you, yk. 😉<br><br>🌸";
+                endText.style.opacity = '1';
+            }, 3000);
+
+            setTimeout(() => { endText.style.opacity = '0'; }, 7000);
+
+            setTimeout(() => {
+                endText.innerHTML = "THE END";
+                endText.style.color = '#fff';
+                endText.style.fontSize = '24px';
+                endText.style.letterSpacing = '4px';
+                endText.style.opacity = '1';
+            }, 9000);
+        }
+
+        function update() { processMovement(); drawMap(); requestAnimationFrame(update); }
+
+        function startGame() {
+            document.getElementById('menuUI').style.opacity = '0';
+            document.getElementById('curtainTop').style.transform = 'translateY(-100%)';
+            document.getElementById('curtainBottom').style.transform = 'translateY(100%)';
+            setTimeout(() => {
+                document.getElementById('menuUI').style.display = 'none';
+                state = 'explore'; loadMap(1);
+                startDialogue('System', ["Drag your finger on the screen or use arrow keys to explore."]);
+                update();
+            }, 800);
+        }
+    </script>
+</body>
+</html>
